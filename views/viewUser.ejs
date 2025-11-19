@@ -1,0 +1,175 @@
+<!-- User Posts -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-dark text-white">
+    <h5 class="mb-0">Posts by <%= user.username %>
+    </h5>
+  </div>
+
+  <div class="card-body">
+
+    <% if (posts && posts.length> 0) { %>
+      <div class="list-group">
+
+        <% posts.forEach(post=> { %>
+          <div class="list-group-item">
+
+            <!-- Post Title -->
+            <h6 class="mb-2">
+              <%= post.title %>
+            </h6>
+
+            <!-- Post Content -->
+            <p class="mb-2 text-muted">
+              <%= post.content %>
+            </p>
+
+            <small class="d-block mb-2">
+              Created on <%= new Date(post.createdAt).toLocaleDateString() %>
+            </small>
+
+            <!-- Buttons -->
+            <div class="mt-2">
+              <a href="/posts/<%= post._id %>/edit" class="btn btn-sm btn-primary text-white">Edit</a>
+
+              <button class="btn btn-sm btn-danger" onclick="deletePost('<%= post._id %>')">
+                Delete
+              </button>
+            </div>
+
+            <!-- COMMENTS -->
+            <!-- COMMENTS -->
+            <% if (post.comments && post.comments.length> 0) { %>
+              <div class="mt-3 p-3 bg-light rounded border">
+                <h6 class="fw-bold">Comments:</h6>
+
+                <% post.comments.forEach(comment=> { %>
+                  <div class="border-bottom pb-2 mb-2">
+                    <p class="mb-1">
+                      <%= comment.text %>
+                    </p>
+
+                    <small class="text-muted">
+                      <%= comment.createdAt ? new Date(comment.createdAt).toLocaleString() : "" %>
+                    </small>
+
+                    <!-- DELETE COMMENT BUTTON -->
+                    <button class="btn btn-sm btn-danger"
+                      onclick="deleteComment('<%= post._id %>', '<%= comment._id %>')">
+                      Delete Comment
+                    </button>
+
+
+
+
+                  </div>
+
+                  <% }) %>
+
+              </div>
+              <% } else { %>
+                <p class="text-muted mt-2 mb-0">No comments on this post.</p>
+                <% } %>
+
+
+          </div>
+          <% }) %>
+
+      </div>
+      <% } else { %>
+
+        <p class="text-muted mb-0">No posts found for this user.</p>
+
+        <% } %>
+
+  </div>
+</div>
+
+<script>
+  async function deleteComment(postId, commentId) {
+
+    const confirmDelete = await Swal.fire({
+      title: "Delete Comment?",
+      text: "This action cannot be undone.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#3085d6",
+      confirmButtonText: "Yes, delete it"
+    });
+
+    if (!confirmDelete.isConfirmed) return;
+
+    try {
+      const res = await fetch(`/comments/${postId}/${commentId}/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+      });
+
+      const data = await res.json();  // ❗ THIS FAILS IF ROUTE NOT MATCHED
+
+      if (!data.success) {
+        return Swal.fire("Error", data.message || "Delete failed", "error");
+      }
+
+      Swal.fire("Deleted!", "Comment removed.", "success");
+
+      // Remove comment from UI instantly
+
+      const commentElement = document.getElementById(`comment-${commentId}`);
+      if (commentElement) {
+        commentElement.remove();
+      }
+
+    } catch (err) {
+      Swal.fire("Error", "Server did not return valid JSON.", "error");
+    }
+  }
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+  function deletePost(postId) {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`/posts/${postId}/delete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" }
+        })
+          .then(response => {
+            if (response.ok) {
+              Swal.fire(
+                'Deleted!',
+                'Your post has been deleted.',
+                'success'
+              ).then(() => {
+                location.reload(); // refresh page or remove post element from DOM
+              });
+            } else {
+              return response.json().then(data => {
+                throw new Error(data.message || "Failed to delete post");
+              });
+            }
+          })
+          .catch(error => {
+            Swal.fire(
+              'Error!',
+              error.message,
+              'error'
+            );
+          });
+      }
+    });
+  }
+</script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

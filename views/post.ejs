@@ -1,0 +1,43 @@
+<h2><%= post.title %></h2>
+<p class="text-muted">
+  By <%= post.author ? post.author.username : "Unknown Author" %>
+</p>
+
+<div class="card mt-3 shadow-sm">
+  <div class="card-body">
+    <p><%= post.content %></p>
+  </div>
+</div>
+
+<!-- Edit/Delete Buttons -->
+<% if (user && post.author && post.author._id && user.id == post.author._id.toString()) { %>
+
+
+  <div class="mt-3">
+    <a href="/posts/<%= post._id %>/edit" class="btn btn-outline-primary btn-sm">Edit</a>
+    <form action="/posts/<%= post._id %>/delete" method="POST" style="display:inline">
+      <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+    </form>
+  </div>
+<% } %>
+
+<!-- Comments Section -->
+<hr>
+<h4>Comments</h4>
+
+<form action="/posts/<%= post._id %>/comments" method="POST" class="mb-3">
+  <textarea class="form-control mb-2" name="content" rows="2" placeholder="Add a comment..." required></textarea>
+  <button type="submit" class="btn btn-primary btn-sm">Post Comment</button>
+</form>
+
+<% if (comments.length > 0) { %>
+  <% comments.forEach(comment => { %>
+    <div class="border p-2 mb-2 rounded bg-light">
+      <strong><%= comment.username %>:</strong>
+      <span><%= comment.content %></span><br>
+      <small class="text-muted"><%= comment.createdAt.toLocaleString() %></small>
+    </div>
+  <% }) %>
+<% } else { %>
+  <p class="text-muted">No comments yet.</p>
+<% } %>

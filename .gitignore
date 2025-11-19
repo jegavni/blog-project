@@ -1,0 +1,6 @@
+node_modules/
+.env
+uploads/
+public/avatars/
+debug.log
+.DS_Store

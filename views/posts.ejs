@@ -1,0 +1,357 @@
+<!-- ============================
+     HAMBURGER & SIDEBAR
+============================= -->
+<button class="btn btn-primary position-fixed top-0 start-0 m-3" id="hamburgerBtn" style="z-index:1050;">
+  <i class="bi bi-list fs-3"></i>
+</button>
+
+<!-- Sidebar -->
+<div id="sidebarMenu" class="bg-light shadow position-fixed vh-100"
+  style="width:250px; left:-250px; top:0; transition:0.3s; z-index:1040;">
+  
+  <ul class="list-unstyled p-3">
+
+    <li class="mb-3">
+      <a href="/" class="btn btn-outline-primary w-100">🏠 Home</a>
+    </li>
+
+    <li class="mb-3">
+      <a href="/posts" class="btn btn-outline-primary w-100">📝 Posts</a>
+    </li>
+
+    <% if (user && user.role === "admin") { %>
+      <li class="mb-3">
+        <a href="/admin/manageUsers" class="btn btn-outline-secondary w-100">👥 Manage Users</a>
+      </li>
+    <% } %>
+
+    <% if (user) { %>
+      <li class="mt-3">
+        <form action="/auth/logout" method="POST">
+          <button type="submit" class="btn btn-danger w-100">🚪 Logout</button>
+        </form>
+      </li>
+    <% } else { %>
+      <li class="mt-3">
+        <a href="/auth/login" class="btn btn-success w-100">🔐 Login</a>
+      </li>
+    <% } %>
+  </ul>
+</div>
+
+<!-- Overlay -->
+<div id="sidebarOverlay" class="position-fixed top-0 start-0 w-100 h-100"
+  style="display:none; background:rgba(0,0,0,0.5); z-index:1030;"></div>
+
+<!-- ============================
+     HEADER
+============================= -->
+<div class="container mt-5 d-flex justify-content-between align-items-center">
+  <h3 class="mb-0">All Posts</h3>
+  <a href="/posts/new" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i> Add New Post
+  </a>
+</div>
+<hr>
+
+
+<!-- ============================
+     POSTS LIST
+============================= -->
+<div class="container mt-5">
+
+  <% for (let username in groupedPosts) { %>
+
+    <h4 class="mb-4 text-primary border-bottom pb-2">
+      <i class="bi bi-person-circle me-2"></i> Posts by <%= username %>
+    </h4>
+
+    <div class="row">
+
+      <% groupedPosts[username].forEach(post => { %>
+
+        <div class="col-md-6 mb-4" id="post-<%= post._id %>">
+          <div class="card shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column">
+
+              <h5 class="card-title"><%= post.title %></h5>
+
+              <p class="text-muted mb-2">
+                <small><%= new Date(post.createdAt).toLocaleDateString() %></small>
+              </p>
+
+              <p class="card-text">
+                <%= post.content?.length > 200 
+                  ? post.content.slice(0,200) + "..." 
+                  : post.content %>
+              </p>
+
+              <% if (post.content?.length > 200) { %>
+                <a href="/posts/<%= post._id %>" class="text-decoration-none">Read More</a>
+              <% } %>
+
+              <!-- Edit/Delete only for author -->
+              <% if (user && post.author && post.author._id.toString() === user._id.toString()) { %>
+                <div class="mt-3">
+                  <a href="/posts/<%= post._id %>/edit" class="btn btn-outline-primary btn-sm me-2 edit-btn">Edit</a>
+
+                  <!-- FIXED: add data-author-id -->
+                  <button 
+                    class="btn btn-outline-danger btn-sm delete-btn"
+                    data-post-id="<%= post._id %>"
+                    data-author-id="<%= post.author._id %>">
+                    Delete
+                  </button>
+                </div>
+              <% } %>
+
+              <!-- Likes / Share / Comments -->
+              <div class="d-flex justify-content-between align-items-center mt-3">
+
+  <!-- ❤️ LIKE BUTTON -->
+  <button class="btn btn-outline-success btn-sm like-btn" data-post-id="<%= post._id %>">
+    <i class="bi bi-hand-thumbs-up"></i>
+    <span class="like-text">Like</span>
+    (<span class="like-count"><%= post.likes?.length || 0 %></span>)
+  </button>
+
+  <!-- 🔗 SHARE -->
+  <a href="https://twitter.com/intent/tweet?url=<%= encodeURIComponent('http://localhost:3000/posts/' + post._id) %>&text=<%= encodeURIComponent(post.title) %>"
+    target="_blank" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-share"></i> Share
+  </a>
+
+  <!-- 💬 COMMENT TOGGLE -->
+  <button class="btn btn-outline-secondary btn-sm" 
+          data-bs-toggle="collapse"
+          data-bs-target="#commentSection-<%= post._id %>">
+    <i class="bi bi-chat"></i> Comment
+  </button>
+
+</div>
+
+
+<!-- 💬 COMMENT SECTION (AJAX READY) -->
+<div class="collapse mt-3" id="commentSection-<%= post._id %>">
+
+  <!-- Comment Form -->
+  <form class="comment-form" data-post-id="<%= post._id %>">
+    <div class="mb-2">
+      <textarea class="form-control comment-text" rows="2" placeholder="Write a comment..." required></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Post Comment</button>
+  </form>
+
+  <!-- Existing Comments -->
+  <div class="mt-3 comments-list">
+    <% if (post.comments && post.comments.length > 0) { %>
+      <% post.comments.forEach(comment => { %>
+        <div class="border p-2 mb-2 rounded bg-light">
+          <small><%= comment.text %></small><br>
+          <span class="text-muted small">— 
+            <%= comment.author ? comment.author.username : "Anonymous" %>
+          </span>
+        </div>
+      <% }); %>
+    <% } else { %>
+      <p class="text-muted small">No comments yet.</p>
+    <% } %>
+  </div>
+
+</div>
+
+
+          
+
+            </div>
+          </div>
+        </div>
+
+      <% }) %>
+
+    </div>
+
+  <% } %>
+
+</div>
+
+
+
+<!-- ============================
+     SCRIPTS
+============================= -->
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+$(document).ready(function () {
+
+    // 💛 LIKE POST (AJAX)
+    $(document).on("click", ".like-btn", function (e) {
+        e.preventDefault();
+        let btn = $(this);
+        let postId = btn.data("post-id");
+
+        $.ajax({
+            url: `/posts/${postId}/like`,
+            type: "POST",
+            success: function (res) {
+                if (!res.success) {
+                    return Swal.fire("Error", res.message || "Unable to like post", "error");
+                }
+
+                // Update like count
+                btn.find(".like-count").text(res.likesCount);
+
+                // Toggle UI
+                if (res.liked) {
+                    btn.removeClass("btn-outline-success").addClass("btn-success");
+                    btn.find(".like-text").text("Liked");
+                    btn.find("i").removeClass("bi-hand-thumbs-up").addClass("bi-hand-thumbs-up-fill");
+                } else {
+                    btn.removeClass("btn-success").addClass("btn-outline-success");
+                    btn.find(".like-text").text("Like");
+                    btn.find("i").removeClass("bi-hand-thumbs-up-fill").addClass("bi-hand-thumbs-up");
+                }
+            },
+            error: function () {
+                Swal.fire("Error", "Failed to like post", "error");
+            }
+        });
+    });
+
+
+
+    // 💬 ADD COMMENT (AJAX)
+    $(document).on("submit", ".comment-form", function (e) {
+        e.preventDefault();
+
+        let form = $(this);
+        let postId = form.data("post-id");
+        let commentText = form.find(".comment-text").val().trim();
+
+        if (commentText === "") {
+            return Swal.fire("Warning", "Comment cannot be empty", "warning");
+        }
+
+        $.ajax({
+            url: `/posts/${postId}/comments`,
+            type: "POST",
+            contentType: "application/json",
+            data: JSON.stringify({ text: commentText }),
+            success: function (res) {
+                if (!res.success) {
+                    return Swal.fire("Error", res.message || "Failed to add comment", "error");
+                }
+
+                // Reset input
+                form.find(".comment-text").val("");
+
+                // Append new comment
+                let commentHtml = `
+                    <div class="border p-2 mb-2 bg-light rounded">
+                        <small>${escapeHtml(res.comment.text)}</small><br>
+                        <span class="text-muted small">— ${escapeHtml(res.comment.author.username)}</span>
+                    </div>
+                `;
+
+                form.closest(".collapse").find(".comments-list").prepend(commentHtml);
+            },
+            error: function () {
+                Swal.fire("Error", "Failed to post comment", "error");
+            }
+        });
+    });
+
+
+
+    // 🔐 Safe HTML
+    function escapeHtml(text) {
+        return $("<div>").text(text).html();
+    }
+
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const loggedInUserId = "<%= user ? user._id : '' %>";
+  const loggedInUserRole = "<%= user ? user.role : 'guest' %>";
+
+  const hamburgerBtn = document.getElementById('hamburgerBtn');
+  const sidebarMenu = document.getElementById('sidebarMenu');
+  const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+  // ==========================
+  // SIDEBAR OPEN / CLOSE
+  // ==========================
+  hamburgerBtn.addEventListener('click', () => {
+    sidebarMenu.style.left = "0";
+    sidebarOverlay.style.display = "block";
+  });
+
+  sidebarOverlay.addEventListener('click', () => {
+    sidebarMenu.style.left = "-250px";
+    sidebarOverlay.style.display = "none";
+  });
+
+
+  // ==========================
+  // DELETE POST (Admin OR Author)
+  // ==========================
+  document.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+
+      const postAuthorId = btn.getAttribute("data-author-id");
+
+      if (loggedInUserRole !== "admin" && loggedInUserId !== postAuthorId) {
+        return Swal.fire({
+          icon: "error",
+          title: "Access Denied",
+          text: "Only the author or an admin can delete this post.",
+          confirmButtonColor: "#d33"
+        });
+      }
+
+      const confirmDelete = await Swal.fire({
+        title: "Are you sure?",
+        text: "This action is irreversible.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#d33",
+        cancelButtonColor: "#3085d6",
+        confirmButtonText: "Yes, delete it"
+      });
+
+      if (!confirmDelete.isConfirmed) return;
+
+      const postId = btn.dataset.postId;
+
+      try {
+        const res = await fetch(`/posts/${postId}/delete`, {
+          method: "POST",
+          credentials: "include"
+        });
+
+        const data = await res.json();
+
+        if (!data.success) {
+          return Swal.fire("Error", data.message || "Delete failed.", "error");
+        }
+
+        document.getElementById(`post-${postId}`).remove();
+
+        Swal.fire("Deleted!", "Post has been removed.", "success");
+
+      } catch (err) {
+        Swal.fire("Error", "Failed to delete post.", "error");
+      }
+
+    });
+  });
+
+});
+</script>
