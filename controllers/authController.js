@@ -5,6 +5,7 @@ import User from "../models/User.js";
 import speakeasy from "speakeasy";
 import bcrypt from "bcryptjs";
 import { sendOTP } from "../utils/sendOTP.js";
+import path from "path";
 
 // ===============================================
 // 🧑‍💼 Admin Dashboard Controller
@@ -22,18 +23,50 @@ export const registerGet = (req, res) => {
 
 export const registerPost = async (req, res) => {
   try {
-    const { username, email, password } = req.body;
+    const { username, email, password, phone, countryCode, role } = req.body;
 
+    // Combine country code with phone number
+    const fullPhone = `${countryCode}${phone}`;
+
+    // Validate fields
+    if (!username || !email || !password || !phone || !role) {
+      return res.render("register", { error: "All fields are required" });
+    }
+
+    // Check if user already exists
     const existingUser = await User.findOne({ email });
-    if (existingUser) return res.status(400).send("User already exists");
+    if (existingUser) {
+      return res.render("register", { error: "User already exists" });
+    }
 
-    const newUser = new User({ username, email, password });
+    // Handle avatar upload
+    let avatarPath = "";
+    if (req.files && req.files.avatar) {
+      const avatar = req.files.avatar;
+      const uploadPath = path.join("public/uploads", avatar.name);
+      await avatar.mv(uploadPath);
+
+      avatarPath = "/uploads/" + avatar.name;
+    }
+
+    // Create user
+    const newUser = new User({
+      username,
+      email,
+      password,    // hashed automatically via pre-save hook
+      phone: fullPhone,
+      role,
+      avatar: avatarPath
+    });
+
     await newUser.save();
 
-    res.redirect("/login");
+res.render("login", { success: "User registered successfully!", error: null });
+
+
   } catch (err) {
     console.error("❌ Error registering user:", err);
-    res.status(500).send("Server error");
+    res.render("register", { error: "Server error" });
   }
 };
 
@@ -46,50 +79,79 @@ export const loginGet = (req, res) => {
  
 // loginpost check
 
+import jwt from "jsonwebtoken";
+import { Console } from "console";
+
+// OTP generator
+const generateOTP = () => Math.floor(100000 + Math.random() * 900000);
+
 export const loginPost = async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    // Validate input
     if (!username || !password) {
       return res.render("login", { error: "All fields are required" });
     }
 
-    // 🔍 Check if user exists
+    // find user
     const user = await User.findOne({ username });
     if (!user) {
       return res.render("login", { error: "User not found" });
     }
 
-    // 🔐 Compare hashed password
-    const isMatch = await bcrypt.compare(password, user.password);
+    // check password
+    const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.render("login", { error: "Invalid username or password" });
+      return res.render("login", { error: "Incorrect password" });
     }
 
-    // ✅ Generate OTP
-    const otp = speakeasy.totp({
-      secret: "secretKey",
-      digits: 6,
-    });
-
-    // 📧 Send OTP to user's email
-    await sendOTP(user.email, otp);
-
-    // 💾 Save OTP + expiry in DB
+    // -----------------------------------
+    // ✅ Generate and Save OTP
+    // -----------------------------------
+    const otp = generateOTP();
     user.otp = otp;
-    user.otpExpires = Date.now() + 10 * 60 * 1000; // 10 mins
+    user.otpExpires = Date.now() + 5 * 60 * 1000; // 5 min
+    console.log("Generated OTP for user:", otp);
     await user.save();
 
-    console.log("Generated OTP:", otp); // For testing
+    // -----------------------------------
+    // ✅ Send OTP Email using your sendOTP()
+    // -----------------------------------
+    const emailSent = await sendOTP(user.email, otp);
+    if (!emailSent) {
+      return res.render("login", { error: "Failed to send OTP. Try again." });
+    }
 
-    // 🔁 Redirect to OTP page
-    res.redirect(`/auth/verify-otp?email=${encodeURIComponent(user.email)}`);
-  } catch (err) {
-    console.error("❌ Error logging in:", err);
-    return res.render("login", { error: "Server error. Please try again." });
+    // -----------------------------------
+    // ✅ Create JWT (5 min)
+    // -----------------------------------
+    const token = jwt.sign(
+      { id: user._id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: "5m" }
+    );
+
+    // -----------------------------------
+    // ✅ Set JWT cookie
+    // -----------------------------------
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: false,
+      maxAge: 5 * 60 * 1000, // optional
+    });
+
+    // -----------------------------------
+    // Redirect to OTP Verification Page
+    // -----------------------------------
+    return res.redirect("/auth/verify-otp?email=" + encodeURIComponent(user.email));
+
+  } catch (error) {
+    console.error("Login Error:", error);
+    res.render("login", { error: "Server error" });
   }
 };
+
+
 
 
 

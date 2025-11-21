@@ -15,3 +15,11 @@ export const adminMiddleware = (req, res, next) => {
     res.status(403).send("Access denied");
   }
 };
+
+// ✅ Admin authorization middleware
+export const isAdmin = (req, res, next) => {
+  if (!req.session.user || req.session.user.role !== "admin") {
+    return res.status(403).json({ success: false, message: "Admins only" });
+  }
+  next();
+};

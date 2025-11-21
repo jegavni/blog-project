@@ -16,6 +16,13 @@
       </div>
       <% } %>
 
+<% if (typeof success !== "undefined" && success) { %>
+  <div class="alert alert-success">
+    <%= success %>
+  </div>
+<% } %>
+
+
         <form method="POST" action="/auth/register" enctype="multipart/form-data" class="card p-4 shadow-sm">
           <div class="mb-3">
             <label for="username" class="form-label">Username</label>

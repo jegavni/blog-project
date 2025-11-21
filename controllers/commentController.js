@@ -1,9 +1,5 @@
 import Post from "../models/Post.js";
-/**
- * @desc Add a new comment to a post
- * @route POST /comments/:postId
- * @access Public (or protect with authMiddleware if needed)
- */
+
 export const addComment = async (req, res) => {
   try {
     const { username, content } = req.body;
